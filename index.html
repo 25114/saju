@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>사주 컨설팅 프로그램</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f7f3f0; }
+        .saju-card { background-color: #ffffff; box-shadow: 0 10px 25px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); }
+        .pillar { border: 1px solid #e5e7eb; }
+        .btn-category { transition: all 0.2s ease; }
+        .btn-category:hover { background-color: #fca5a5; }
+        .btn-category.active { background-color: #f87171; color: white; transform: translateY(-1px); box-shadow: 0 4px 6px -1px rgba(248, 113, 113, 0.5); }
+        .loading-dot { animation: dot-flashing 1s infinite alternate; }
+        .loading-dot:nth-child(2) { animation-delay: 0.3s; }
+        .loading-dot:nth-child(3) { animation-delay: 0.6s; }
+        @keyframes dot-flashing {
+            0% { opacity: 0.2; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 min-h-screen flex items-center justify-center">
+
+    <div id="app" class="w-full max-w-4xl">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-extrabold text-gray-800 mb-2">사주 컨설팅 🤖</h1>
+            <p class="text-lg text-gray-600">생년월일시를 입력하고 원하는 풀이를 선택하세요.</p>
+        </header>
+
+        <!-- Input Section -->
+        <div class="saju-card p-6 md:p-8 rounded-xl mb-8">
+            <h2 class="text-xl font-bold text-red-500 mb-4 border-b pb-2">기본 정보 입력 (양력/Solar)</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+                <!-- Year -->
+                <div class="flex flex-col">
+                    <label for="birth-year" class="text-sm font-medium mb-1 text-gray-700">출생 연도</label>
+                    <input type="number" id="birth-year" placeholder="YYYY (예: 1990)" min="1900" max="2050" class="p-3 border border-gray-300 rounded-lg focus:ring-red-500 focus:border-red-500" value="1995">
+                </div>
+                <!-- Month -->
+                <div class="flex flex-col">
+                    <label for="birth-month" class="text-sm font-medium mb-1 text-gray-700">월</label>
+                    <input type="number" id="birth-month" placeholder="MM" min="1" max="12" class="p-3 border border-gray-300 rounded-lg focus:ring-red-500 focus:border-red-500" value="10">
+                </div>
+                <!-- Day -->
+                <div class="flex flex-col">
+                    <label for="birth-day" class="text-sm font-medium mb-1 text-gray-700">일</label>
+                    <input type="number" id="birth-day" placeholder="DD" min="1" max="31" class="p-3 border border-gray-300 rounded-lg focus:ring-red-500 focus:border-red-500" value="23">
+                </div>
+                <!-- Hour -->
+                <div class="flex flex-col">
+                    <label for="birth-hour" class="text-sm font-medium mb-1 text-gray-700">출생 시간 (24h)</label>
+                    <input type="number" id="birth-hour" placeholder="HH (예: 14)" min="0" max="23" class="p-3 border border-gray-300 rounded-lg focus:ring-red-500 focus:border-red-500" value="14">
+                </div>
+            </div>
+
+            <button onclick="calculateAndDisplayPillars()" class="w-full bg-red-600 text-white font-bold py-3 rounded-lg hover:bg-red-700 transition duration-150 shadow-lg shadow-red-200">
+                사주 팔자 생성하기
+            </button>
+        </div>
+
+        <!-- Saju Pillars Display -->
+        <div id="pillars-display" class="hidden saju-card p-6 md:p-8 rounded-xl mb-8 border-l-4 border-red-500">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">나의 사주 팔자 (四柱八字)</h2>
+            <div class="grid grid-cols-4 gap-4 text-center">
+                <div class="pillar rounded-lg p-3 bg-red-50">
+                    <p class="text-xs font-semibold text-gray-500 mb-1">연주 (年)</p>
+                    <p id="pillar-year" class="text-2xl font-bold text-gray-800">--</p>
+                </div>
+                <div class="pillar rounded-lg p-3 bg-red-50">
+                    <p class="text-xs font-semibold text-gray-500 mb-1">월주 (月)</p>
+                    <p id="pillar-month" class="text-2xl font-bold text-gray-800">--</p>
+                </div>
+                <div class="pillar rounded-lg p-3 bg-red-200 border-red-500 text-white relative">
+                    <p class="text-xs font-semibold mb-1">일주 (日)</p>
+                    <p id="pillar-day" class="text-2xl font-bold">--</p>
+                    <span id="day-pillar-title" class="absolute top-0 right-0 bg-red-700 text-white text-xs font-bold px-2 py-1 rounded-bl-lg">나</span>
+                </div>
+                <div class="pillar rounded-lg p-3 bg-red-50">
+                    <p class="text-xs font-semibold text-gray-500 mb-1">시주 (時)</p>
+                    <p id="pillar-hour" class="text-2xl font-bold text-gray-800">--</p>
+                </div>
+            </div>
+            <p id="saju-summary" class="text-center mt-4 text-sm text-gray-600"></p>
+        </div>
+
+        <!-- Category Selection and Interpretation -->
+        <div id="interpretation-section" class="saju-card p-6 md:p-8 rounded-xl hidden">
+            <h2 class="text-xl font-bold text-red-500 mb-4 border-b pb-2">운세 카테고리 선택</h2>
+            <div class="flex flex-wrap gap-3 mb-6">
+                <button data-category="전반적인 운세 (Overall Fortune)" class="btn-category px-4 py-2 text-sm font-medium rounded-full bg-red-100 text-red-700 active">전반적 운세</button>
+                <button data-category="대운 및 10년 주기 운세 (Great Luck Cycle and Decadal Fortune)" class="btn-category px-4 py-2 text-sm font-medium rounded-full bg-red-100 text-red-700">대운 풀이</button>
+                <button data-category="연애운 및 배우자 운 (Love Luck and Spouse Fortune)" class="btn-category px-4 py-2 text-sm font-medium rounded-full bg-red-100 text-red-700">연애/배우자 운</button>
+                <button data-category="직업운 및 재물운 (Career and Wealth Luck)" class="btn-category px-4 py-2 text-sm font-medium rounded-full bg-red-100 text-red-700">직업/재물운</button>
+                <button data-category="천성 및 성격 파악 (Innate Personality and Temperament)" class="btn-category px-4 py-2 text-sm font-medium rounded-full bg-red-100 text-red-700">천성/성격</button>
+            </div>
+
+            <!-- Interpretation Result Area -->
+            <div class="mt-6 border-t pt-4">
+                <h3 class="text-lg font-bold text-gray-800 mb-3" id="result-title">전반적인 운세 풀이 결과</h3>
+                <div id="interpretation-result" class="bg-gray-50 p-4 rounded-lg min-h-32 text-gray-700 leading-relaxed whitespace-pre-wrap">
+                    <p class="text-center text-gray-500">카테고리를 선택하여 사주 풀이를 시작하세요.</p>
+                </div>
+                <!-- Loading Indicator -->
+                <div id="loading-indicator" class="hidden text-center text-red-500 font-medium py-4">
+                    <span class="inline-flex items-center">
+                        <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-red-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        사주를 해석 중입니다...
+                    </span>
+                </div>
+                <!-- Citation/Error Placeholder -->
+                <div id="citation-result" class="mt-4 text-xs text-gray-500 border-t pt-2"></div>
+                <div id="error-message" class="hidden mt-4 text-sm text-red-600 font-semibold bg-red-100 p-3 rounded-lg"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // API Key는 Canvas 환경에서 자동으로 제공됩니다.
+        const apiKey = "";
+        const apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent";
+
+        // Firebase 설정 (Firestore는 이 앱에서 사용되지 않음)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        let currentPillars = null;
+        let currentDayPillarTitle = null;
+        let currentCategory = "전반적인 운세 (Overall Fortune)"; // 초기 카테고리
+
+        /**
+         * Exponential Backoff을 사용하여 API 호출을 시도합니다.
+         * @param {string} url - API URL
+         * @param {object} payload - API 요청 페이로드
+         * @param {number} maxRetries - 최대 재시도 횟수
+         * @returns {Promise<object>} API 응답 JSON
+         */
+        async function fetchWithRetry(url, payload, maxRetries = 3) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (response.status === 429 && i < maxRetries - 1) {
+                        // Rate limit exceeded, retry with exponential backoff
+                        const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        continue;
+                    }
+                    if (!response.ok) {
+                        const errorData = await response.json();
+                        throw new Error(`API 요청 실패: ${response.status} ${response.statusText}. 상세: ${errorData.error.message}`);
+                    }
+                    return await response.json();
+
+                } catch (error) {
+                    if (i === maxRetries - 1) {
+                        throw error; // Throw error after last retry
+                    }
+                    // Continue to next loop for retry
+                }
+            }
+        }
+
+
+        /**
+         * 사주 팔자 (四柱八字)를 생성하는 간소화된 Mock 함수입니다.
+         * 실제 사주 계산은 복잡한 만세력(萬歲曆)과 절기(節氣)를 기준으로 하므로,
+         * 이 데모에서는 입력된 날짜를 기반으로 일관된 목업(Mock) 사주를 생성합니다.
+         * @param {number} year - 연도
+         * @param {number} month - 월
+         * @param {number} day - 일
+         * @param {number} hour - 시간 (0-23)
+         * @returns {{pillars: object, dayPillarTitle: string}}
+         */
+        function calculatePillars(year, month, day, hour) {
+            // 사주에서 사용되는 60갑자 (干支) 목록
+            const gan = ["甲 (갑)", "乙 (을)", "丙 (병)", "丁 (정)", "戊 (무)", "己 (기)", "庚 (경)", "辛 (신)", "壬 (임)", "癸 (계)"];
+            const ji = ["子 (자)", "丑 (축)", "寅 (인)", "卯 (묘)", "辰 (진)", "巳 (사)", "午 (오)", "未 (미)", "申 (신)", "酉 (유)", "戌 (술)", "亥 (해)"];
+
+            // 입력 값에 따라 결정론적으로 GanZhi를 생성 (실제 계산 아님)
+            const base = (year * 365 + month * 30 + day + hour) % 60;
+
+            const yearPillar = `${gan[(base + 0) % 10]} ${ji[(base + 0) % 12]}`;
+            const monthPillar = `${gan[(base + 2) % 10]} ${ji[(base + 1) % 12]}`;
+            const dayPillar = `${gan[(base + 6) % 10]} ${ji[(base + 3) % 12]}`; // 일주 (日柱): 나를 나타냄
+            const hourPillar = `${gan[(base + 8) % 10]} ${ji[(base + 5) % 12]}`;
+
+            const mockPillars = {
+                year: yearPillar,
+                month: monthPillar,
+                day: dayPillar,
+                hour: hourPillar,
+            };
+
+            const dayPillarTitle = `${dayPillar.split(' ')[0]} (나/日干)`;
+
+            return { pillars: mockPillars, dayPillarTitle: dayPillarTitle };
+        }
+
+        /**
+         * 입력값을 검증하고 사주 팔자를 계산하여 UI에 표시합니다.
+         */
+        function calculateAndDisplayPillars() {
+            const year = parseInt(document.getElementById('birth-year').value);
+            const month = parseInt(document.getElementById('birth-month').value);
+            const day = parseInt(document.getElementById('birth-day').value);
+            const hour = parseInt(document.getElementById('birth-hour').value);
+
+            const errorMessageEl = document.getElementById('error-message');
+            errorMessageEl.classList.add('hidden');
+            errorMessageEl.innerHTML = '';
+
+            if (isNaN(year) || isNaN(month) || isNaN(day) || isNaN(hour) || year < 1900 || month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 23) {
+                errorMessageEl.innerHTML = '⚠️ 유효한 생년월일시(양력)를 입력해주세요.';
+                errorMessageEl.classList.remove('hidden');
+                return;
+            }
+
+            const { pillars, dayPillarTitle } = calculatePillars(year, month, day, hour);
+            currentPillars = pillars;
+            currentDayPillarTitle = dayPillarTitle;
+
+            // UI 업데이트
+            document.getElementById('pillar-year').textContent = pillars.year;
+            document.getElementById('pillar-month').textContent = pillars.month;
+            document.getElementById('pillar-day').textContent = pillars.day;
+            document.getElementById('pillar-hour').textContent = pillars.hour;
+            document.getElementById('day-pillar-title').textContent = dayPillarTitle;
+            document.getElementById('saju-summary').textContent = `나의 일간(日干): ${dayPillarTitle.split(' ')[0]}. 이 사주를 기준으로 풀이를 진행합니다.`;
+
+            document.getElementById('pillars-display').classList.remove('hidden');
+            document.getElementById('interpretation-section').classList.remove('hidden');
+
+            // 팔자 생성 후, 초기 카테고리로 자동 풀이 시작
+            generateInterpretation(currentCategory);
+        }
+
+
+        /**
+         * Gemini API를 호출하여 사주 풀이를 요청합니다.
+         * @param {string} category - 선택된 운세 카테고리
+         */
+        async function generateInterpretation(category) {
+            if (!currentPillars) {
+                document.getElementById('interpretation-result').innerHTML = '<p class="text-center text-red-500">먼저 생년월일시를 입력하여 사주 팔자를 생성해 주세요.</p>';
+                return;
+            }
+
+            const resultEl = document.getElementById('interpretation-result');
+            const loadingEl = document.getElementById('loading-indicator');
+            const citationEl = document.getElementById('citation-result');
+            const errorEl = document.getElementById('error-message');
+            const resultTitleEl = document.getElementById('result-title');
+
+            // UI 초기화 및 로딩 시작
+            resultEl.innerHTML = '';
+            citationEl.innerHTML = '';
+            errorEl.classList.add('hidden');
+            loadingEl.classList.remove('hidden');
+            resultTitleEl.textContent = `${category.split(' (')[0]} 풀이 결과`;
+
+
+            const sajuPrompt = `다음 사주팔자를 기반으로 한국의 사주명리학 전문가처럼 ${category}에 대한 심도 깊고 자세한 해석을 한국어로 제공해 주세요. \n\n[사주팔자]\n연주: ${currentPillars.year}\n월주: ${currentPillars.month}\n일주: ${currentPillars.day} (일간: ${currentDayPillarTitle})\n시주: ${currentPillars.hour}\n\n[요청 카테고리]: ${category.split(' (')[0]}`;
+
+            const systemPrompt = "당신은 한국의 사주명리학(四柱命理學) 전문가입니다. 사용자에게 사주팔자(四柱八字) 데이터를 제공받아 요청된 카테고리에 맞춰 풀이를 제공해야 합니다. 해석은 구체적이고 전문적인 용어를 사용하되, 친절하고 이해하기 쉬운 문체로 작성해야 합니다. 핵심 포인트는 굵게 표시하여 가독성을 높여주세요. 절대 출처나 인용구를 언급하지 말고, 오직 풀이 내용만 제시해야 합니다.";
+
+            const payload = {
+                contents: [{ parts: [{ text: sajuPrompt }] }],
+                tools: [{ "google_search": {} }], // 정확한 해석을 위한 grounding 사용
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+            };
+
+            try {
+                const result = await fetchWithRetry(`${apiUrl}?key=${apiKey}`, payload);
+                const candidate = result.candidates?.[0];
+
+                if (candidate && candidate.content?.parts?.[0]?.text) {
+                    const text = candidate.content.parts[0].text;
+                    resultEl.textContent = text;
+                    
+                    // 인용 출처 추출 및 표시 (선택 사항)
+                    let sources = [];
+                    const groundingMetadata = candidate.groundingMetadata;
+                    if (groundingMetadata && groundingMetadata.groundingAttributions) {
+                        sources = groundingMetadata.groundingAttributions
+                            .map(attribution => ({
+                                uri: attribution.web?.uri,
+                                title: attribution.web?.title,
+                            }))
+                            .filter(source => source.uri && source.title);
+                    }
+
+                    if (sources.length > 0) {
+                        citationEl.innerHTML = '출처: ' + sources.map(s => `<a href="${s.uri}" target="_blank" class="text-blue-500 hover:text-blue-700 underline">${s.title}</a>`).join(', ');
+                    }
+
+                } else {
+                    throw new Error("API 응답이 비어 있거나 예상치 못한 형식입니다.");
+                }
+
+            } catch (error) {
+                console.error("사주 풀이 중 오류 발생:", error);
+                errorEl.textContent = `[오류] 사주 풀이 생성 중 문제가 발생했습니다. (자세한 내용은 콘솔 확인)`;
+                errorEl.classList.remove('hidden');
+                resultEl.textContent = `풀이를 불러오는 데 실패했습니다. 잠시 후 다시 시도해 주세요.`;
+
+            } finally {
+                loadingEl.classList.add('hidden');
+            }
+        }
+
+        // --- 이벤트 리스너 설정 ---
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const categoryButtons = document.querySelectorAll('.btn-category');
+
+            categoryButtons.forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const selectedCategory = e.currentTarget.dataset.category;
+
+                    // Active 클래스 토글
+                    categoryButtons.forEach(btn => btn.classList.remove('active'));
+                    e.currentTarget.classList.add('active');
+
+                    currentCategory = selectedCategory;
+                    
+                    // 사주 팔자가 생성된 경우에만 풀이 시작
+                    if (currentPillars) {
+                        generateInterpretation(currentCategory);
+                    }
+                });
+            });
+
+            // 초기 로드 시 첫 번째 버튼 활성화 (이미 HTML에서 'active'를 줬지만 안전을 위해)
+            if (categoryButtons.length > 0) {
+                 categoryButtons[0].classList.add('active');
+            }
+
+            // 데모용으로 초기 값으로 사주 팔자 생성 시도
+            calculateAndDisplayPillars();
+        });
+
+    </script>
+</body>
+</html>
